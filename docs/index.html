@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Meeting Survival Kit</title>
+<meta name="description" content="A field kit for turning meeting chaos into decisions, owners, and dates — powered by the Claude API." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%8B%3C/text%3E%3C/svg%3E" />
+<style>
+  :root {
+    --paper: #E7EAE0;
+    --paper-tag: #F2F4EB;
+    --ink: #20261F;
+    --ink-soft: #4F5A4C;
+    --line: #B9C2AC;
+    --accent: #2E5F5C;
+    --accent-strong: #1F4644;
+    --accent-tint: #DCE7E4;
+    --green: #3F7145;
+    --amber: #A5701F;
+    --clay: #96402A;
+    --shadow: rgba(32, 38, 31, 0.14);
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    --serif: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #1B211A;
+      --paper-tag: #232B20;
+      --ink: #E9E6D8;
+      --ink-soft: #ADB6A2;
+      --line: #3B4436;
+      --accent: #86B8B3;
+      --accent-strong: #A9CFCA;
+      --accent-tint: #29352F;
+      --green: #7EAE7B;
+      --amber: #D2A055;
+      --clay: #CB7A5C;
+      --shadow: rgba(0, 0, 0, 0.4);
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #1B211A; --paper-tag: #232B20; --ink: #E9E6D8; --ink-soft: #ADB6A2;
+    --line: #3B4436; --accent: #86B8B3; --accent-strong: #A9CFCA; --accent-tint: #29352F;
+    --green: #7EAE7B; --amber: #D2A055; --clay: #CB7A5C; --shadow: rgba(0,0,0,0.4);
+  }
+  :root[data-theme="light"] {
+    --paper: #E7EAE0; --paper-tag: #F2F4EB; --ink: #20261F; --ink-soft: #4F5A4C;
+    --line: #B9C2AC; --accent: #2E5F5C; --accent-strong: #1F4644; --accent-tint: #DCE7E4;
+    --green: #3F7145; --amber: #A5701F; --clay: #96402A; --shadow: rgba(32,38,31,0.14);
+  }
+
+  * { box-sizing: border-box; }
+  html { color-scheme: light dark; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent); color: var(--paper); }
+  a { color: var(--accent-strong); }
+  img, svg { max-width: 100%; }
+
+  .label {
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  /* ---------- binder-tab rail nav ---------- */
+  .rail {
+    position: fixed;
+    top: 5rem;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .rail a {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    background: var(--paper-tag);
+    border: 1px solid var(--line);
+    border-left: none;
+    color: var(--ink-soft);
+    text-decoration: none;
+    padding: 0.9rem 0.5rem;
+    border-radius: 0 8px 8px 0;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    box-shadow: 2px 2px 0 var(--shadow);
+    transition: transform 0.15s ease, color 0.15s ease;
+  }
+  .rail a:hover { transform: translateX(4px); color: var(--accent-strong); }
+  .rail a:nth-child(1) { border-left: 4px solid var(--accent); }
+  .rail a:nth-child(2) { border-left: 4px solid var(--green); }
+  .rail a:nth-child(3) { border-left: 4px solid var(--amber); }
+  .rail a:nth-child(4) { border-left: 4px solid var(--clay); }
+  .rail a:nth-child(5) { border-left: 4px solid var(--accent); }
+  @media (max-width: 980px) { .rail { display: none; } }
+
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 1.5rem; }
+  @media (min-width: 981px) { .wrap { margin-left: 8rem; margin-right: auto; } }
+
+  header.top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.25rem 1.5rem;
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  @media (min-width: 981px) { header.top { margin-left: 8rem; margin-right: auto; } }
+  .brandmark {
+    font-family: var(--mono);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    font-size: 0.85rem;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .theme-toggle {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--ink-soft);
+    padding: 0.4rem 0.7rem;
+    border-radius: 20px;
+    cursor: pointer;
+  }
+  .theme-toggle:hover { border-color: var(--accent); color: var(--accent-strong); }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 2.5rem 0 3.5rem; }
+  .eyebrow {
+    display: inline-block;
+    color: var(--accent-strong);
+    background: var(--accent-tint);
+    padding: 0.3rem 0.7rem;
+    border-radius: 3px;
+    margin-bottom: 1.3rem;
+  }
+  h1.title {
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: clamp(2rem, 6vw, 3.1rem);
+    letter-spacing: 0.01em;
+    line-height: 1.05;
+    margin: 0 0 0.9rem;
+    text-wrap: balance;
+  }
+  .tagline {
+    font-size: 1.28rem;
+    color: var(--ink-soft);
+    max-width: 34rem;
+    margin: 0 0 1.9rem;
+    text-wrap: balance;
+  }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-bottom: 3rem; }
+  .btn {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    padding: 0.75rem 1.3rem;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1.5px solid var(--ink);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 3px 3px 0 var(--shadow); }
+  .btn-primary { background: var(--ink); color: var(--paper); }
+  .btn-ghost { background: transparent; color: var(--ink); }
+
+  /* ---------- before/after demo ---------- */
+  .demo {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 1.2rem;
+    align-items: center;
+  }
+  @media (max-width: 640px) { .demo { grid-template-columns: 1fr; } }
+  .demo-panel {
+    background: var(--paper-tag);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 1.3rem 1.4rem;
+    min-height: 220px;
+  }
+  .demo-panel .label { display: block; margin-bottom: 0.9rem; color: var(--ink-soft); }
+  .scrawl p {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+    margin: 0 0 0.55rem;
+    white-space: pre-wrap;
+  }
+  .scrawl p:nth-child(1) { transform: rotate(-0.6deg); }
+  .scrawl p:nth-child(2) { transform: rotate(0.5deg); margin-left: 0.6rem; }
+  .scrawl p:nth-child(3) { transform: rotate(-0.3deg); }
+  .scrawl p:nth-child(4) { transform: rotate(0.7deg); margin-left: 0.3rem; }
+  .scrawl p:nth-child(5) { transform: rotate(-0.4deg); }
+
+  .stamp {
+    justify-self: center;
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--clay);
+    border: 2.5px solid var(--clay);
+    border-radius: 6px;
+    padding: 0.5rem 0.55rem;
+    transform: rotate(-9deg);
+    opacity: 0.85;
+    white-space: nowrap;
+  }
+  @media (max-width: 640px) { .stamp { justify-self: start; margin-left: 0.5rem; } }
+
+  .tag-stack { display: flex; flex-direction: column; gap: 0.6rem; }
+  .tag-mini {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.5rem 0.7rem;
+    border-radius: 3px 10px 3px 3px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+  }
+  .tag-mini.dec { border-left: 4px solid var(--green); }
+  .tag-mini.act { border-left: 4px solid var(--amber); }
+  .tag-mini.opn { border-left: 4px solid var(--clay); }
+
+  /* ---------- sections ---------- */
+  section { padding: 3.2rem 0; border-top: 1px solid var(--line); }
+  section > .label { color: var(--ink-soft); margin-bottom: 0.6rem; display: block; }
+  h2 {
+    font-family: var(--mono);
+    font-size: 1.5rem;
+    letter-spacing: 0.01em;
+    margin: 0 0 1.1rem;
+    text-wrap: balance;
+  }
+  section > p.lede { color: var(--ink-soft); max-width: 42rem; margin: 0 0 2rem; }
+
+  /* kit contents tags */
+  .tags-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem; }
+  @media (max-width: 760px) { .tags-grid { grid-template-columns: 1fr; } }
+  .tag-card {
+    position: relative;
+    background: var(--paper-tag);
+    border: 1.5px solid var(--ink);
+    border-radius: 3px 16px 3px 3px;
+    padding: 1.7rem 1.4rem 1.5rem;
+  }
+  .tag-card::after {
+    content: '';
+    position: absolute;
+    top: 1rem; right: 1.1rem;
+    width: 13px; height: 13px;
+    border-radius: 50%;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+  }
+  .tag-card.dec { border-left: 6px solid var(--green); }
+  .tag-card.act { border-left: 6px solid var(--amber); }
+  .tag-card.opn { border-left: 6px solid var(--clay); }
+  .tag-card .label { display: block; margin-bottom: 0.6rem; }
+  .tag-card.dec .label { color: var(--green); }
+  .tag-card.act .label { color: var(--amber); }
+  .tag-card.opn .label { color: var(--clay); }
+  .tag-card p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+
+  /* packing list */
+  .packing-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; }
+  .packing-list li {
+    display: flex;
+    gap: 0.8rem;
+    align-items: baseline;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px dashed var(--line);
+  }
+  .packing-list li:last-child { border-bottom: none; }
+  .packing-list .check {
+    font-family: var(--mono);
+    color: var(--accent-strong);
+    flex-shrink: 0;
+  }
+  .packing-list strong { display: block; font-family: var(--serif); font-size: 1rem; }
+  .packing-list span.desc { color: var(--ink-soft); font-size: 0.93rem; }
+
+  /* steps */
+  .steps { display: grid; gap: 1rem; }
+  .step {
+    display: grid;
+    grid-template-columns: 2.6rem 1fr;
+    gap: 1rem;
+    align-items: start;
+  }
+  .step .num {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--accent-strong);
+    background: var(--accent-tint);
+    border-radius: 50%;
+    width: 2.6rem; height: 2.6rem;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step h3 { margin: 0.35rem 0 0.25rem; font-family: var(--serif); font-size: 1.08rem; font-weight: 700; }
+  .step p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+
+  /* spec sheet table */
+  table.spec { width: 100%; border-collapse: collapse; font-size: 0.94rem; }
+  table.spec th, table.spec td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); }
+  table.spec th { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+  table.spec td.tech { font-family: var(--mono); font-size: 0.86rem; }
+  .table-scroll { overflow-x: auto; }
+
+  /* safety notice */
+  .safety {
+    border: 1.5px solid var(--clay);
+    border-radius: 6px;
+    padding: 1.4rem 1.5rem;
+    background: var(--paper-tag);
+  }
+  .safety .label { color: var(--clay); margin-bottom: 0.7rem; }
+  .safety ul { margin: 0; padding-left: 1.1rem; color: var(--ink-soft); font-size: 0.95rem; }
+  .safety li { margin-bottom: 0.5rem; }
+  .safety li:last-child { margin-bottom: 0; }
+
+  /* troubleshooting */
+  details.tsn {
+    border-bottom: 1px dashed var(--line);
+    padding: 0.7rem 0;
+  }
+  details.tsn summary {
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--ink);
+    list-style: none;
+  }
+  details.tsn summary::-webkit-details-marker { display: none; }
+  details.tsn summary::before { content: '▸ '; color: var(--accent-strong); }
+  details.tsn[open] summary::before { content: '▾ '; }
+  details.tsn p { color: var(--ink-soft); font-size: 0.92rem; margin: 0.6rem 0 0 1.1rem; }
+
+  footer {
+    padding: 3rem 0 4rem;
+    border-top: 1px solid var(--line);
+  }
+  footer .label { color: var(--ink-soft); }
+  .footer-links { display: flex; flex-wrap: wrap; gap: 1.4rem; margin: 1rem 0 1.6rem; }
+  .footer-links a { font-family: var(--mono); font-size: 0.82rem; text-decoration: none; border-bottom: 1px solid var(--accent); }
+  footer .fine { color: var(--ink-soft); font-size: 0.82rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rail a, .btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="rail" aria-label="Section index">
+  <a href="#kit-contents">Contents</a>
+  <a href="#how-it-works">How it works</a>
+  <a href="#spec-sheet">Spec sheet</a>
+  <a href="#safety">Safety notice</a>
+  <a href="#deploy">Deploy</a>
+</nav>
+
+<header class="top">
+  <a href="#" class="brandmark">MSK // FIELD KIT</a>
+  <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Toggle theme</button>
+</header>
+
+<main class="wrap">
+
+  <section class="hero" id="top">
+    <span class="eyebrow label">Claude-powered · client-side only</span>
+    <h1 class="title">MEETING<br>SURVIVAL KIT</h1>
+    <p class="tagline">Paste the raw, rambling notes. Get back what actually happened — sorted into decisions, owners, dates, and the questions nobody answered.</p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://github.com/brianturner005/meeting_notes">View on GitHub</a>
+      <a class="btn btn-ghost" href="https://github.com/brianturner005/meeting_notes#readme">Read the manual</a>
+    </div>
+
+    <div class="demo">
+      <div class="demo-panel">
+        <span class="label">Before · raw notes</span>
+        <div class="scrawl">
+          <p>ok so q3 roadmap — think we're good on the july ship date??</p>
+          <p>alice can def start job posts, bob still owes the roadmap doc</p>
+          <p>need to figure out infra budget before we commit to anything</p>
+          <p>hiring: 2 backend eng, alice owns it</p>
+          <p>ship v2.0 end of july, everyone nodded</p>
+        </div>
+      </div>
+      <span class="stamp">sorted ✓</span>
+      <div class="demo-panel">
+        <span class="label">After · triaged</span>
+        <div class="tag-stack">
+          <div class="tag-mini dec">Ship v2.0 by end of July</div>
+          <div class="tag-mini act">Draft job posts — Alice · Jun 5</div>
+          <div class="tag-mini opn">What's the infra budget for Q3?</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="kit-contents">
+    <span class="label">01 — Kit contents</span>
+    <h2>Three tags. Every meeting sorts into them.</h2>
+    <p class="lede">Every raw note is triaged the same way a field medic sorts patients: what's settled, what's assigned, and what's still bleeding.</p>
+    <div class="tags-grid">
+      <div class="tag-card dec">
+        <span class="label">Decisions</span>
+        <p>What the room actually settled on — no hedging, no "we'll circle back."</p>
+      </div>
+      <div class="tag-card act">
+        <span class="label">Action items</span>
+        <p>Who owns it, and by when — surfaced as an owner chip and a due-date badge.</p>
+      </div>
+      <div class="tag-card opn">
+        <span class="label">Open questions</span>
+        <p>What got raised and never resolved, so it doesn't quietly vanish.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="label">02 — What's packed in</span>
+    <h2>Full packing list</h2>
+    <ul class="packing-list">
+      <li>
+        <span class="check">✓</span>
+        <div><strong>AI-powered extraction</strong><span class="desc">Claude reads unstructured notes and pulls out decisions, action items, and open questions.</span></div>
+      </li>
+      <li>
+        <span class="check">✓</span>
+        <div><strong>Action item badges</strong><span class="desc">Each item gets an owner chip and a due-date badge when the notes mention one.</span></div>
+      </li>
+      <li>
+        <span class="check">✓</span>
+        <div><strong>Copy to clipboard</strong><span class="desc">One click turns the whole summary into clean plain text for Slack, email, or Notion.</span></div>
+      </li>
+      <li>
+        <span class="check">✓</span>
+        <div><strong>API key stays local</strong><span class="desc">Typed in at runtime, held only in browser state, never persisted or sent anywhere but Anthropic's API.</span></div>
+      </li>
+      <li>
+        <span class="check">✓</span>
+        <div><strong>Error resilience</strong><span class="desc">Distinguishes a failed API call (with retry) from a response Claude returned that isn't valid JSON.</span></div>
+      </li>
+    </ul>
+  </section>
+
+  <section id="how-it-works">
+    <span class="label">03 — Field procedure</span>
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="num">1</div>
+        <div><h3>Drop in your API key</h3><p>An Anthropic key, typed into a password field. It lives only in this browser tab.</p></div>
+      </div>
+      <div class="step">
+        <div class="num">2</div>
+        <div><h3>Paste the raw notes</h3><p>Bullets, transcripts, stream-of-consciousness — title, date, and attendees are optional context.</p></div>
+      </div>
+      <div class="step">
+        <div class="num">3</div>
+        <div><h3>Hit Summarize</h3><p>Claude Sonnet extracts the structure and returns it as clean JSON — no markdown, no fluff.</p></div>
+      </div>
+      <div class="step">
+        <div class="num">4</div>
+        <div><h3>Copy the clean output</h3><p>One click copies a plain-text summary ready to paste wherever the meeting needs to live next.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="spec-sheet">
+    <span class="label">04 — Spec sheet</span>
+    <h2>Under the hood</h2>
+    <div class="table-scroll">
+      <table class="spec">
+        <thead><tr><th>Layer</th><th>Technology</th></tr></thead>
+        <tbody>
+          <tr><td>UI</td><td class="tech">React 18</td></tr>
+          <tr><td>Styling</td><td class="tech">Tailwind CSS v3</td></tr>
+          <tr><td>Build tool</td><td class="tech">Vite 6</td></tr>
+          <tr><td>AI</td><td class="tech">Anthropic Messages API — direct browser fetch</td></tr>
+          <tr><td>Model</td><td class="tech">claude-sonnet-4-6</td></tr>
+          <tr><td>Backend</td><td class="tech">none — fully static</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="safety">
+    <span class="label">05 — Safety notice</span>
+    <h2>Where your data actually goes</h2>
+    <div class="safety">
+      <span class="label">Read before use</span>
+      <ul>
+        <li><strong>API key</strong> — held only in React state, cleared on refresh, never written to localStorage or cookies, never sent anywhere but <code>api.anthropic.com</code>.</li>
+        <li><strong>Meeting content</strong> — sent directly from your browser to Anthropic over HTTPS, subject to Anthropic's privacy policy.</li>
+        <li><strong>No backend</strong> — there is no server in the middle. The whole app is static HTML and JS.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <span class="label">06 — Troubleshooting</span>
+    <h2>If something jams</h2>
+    <details class="tsn">
+      <summary>HTTP 401</summary>
+      <p>Invalid or missing API key — double-check it at console.anthropic.com.</p>
+    </details>
+    <details class="tsn">
+      <summary>HTTP 429</summary>
+      <p>Rate limit exceeded — wait a moment and retry, or check your Anthropic plan's limits.</p>
+    </details>
+    <details class="tsn">
+      <summary>"Could not parse response"</summary>
+      <p>Claude returned non-JSON text. Usually temporary — retry the request.</p>
+    </details>
+    <details class="tsn">
+      <summary>Blank output panel</summary>
+      <p>Notes or API key field is empty — both are required before the submit button unlocks.</p>
+    </details>
+  </section>
+
+  <footer id="deploy">
+    <span class="label">Deploy your own</span>
+    <h2 style="margin-top:0.6rem;">git clone, npm install, npm run dev</h2>
+    <p class="lede" style="margin-bottom:1rem;">Open <code>http://localhost:5173</code>, bring your own Anthropic API key, and you're triaging notes.</p>
+    <div class="footer-links">
+      <a href="https://github.com/brianturner005/meeting_notes">Repository</a>
+      <a href="https://github.com/brianturner005/meeting_notes#readme">Full README</a>
+      <a href="https://console.anthropic.com">Get an API key</a>
+      <a href="https://github.com/brianturner005/meeting_notes/blob/main/LICENSE">License</a>
+    </div>
+    <p class="fine">Meeting Survival Kit — a single-page React app, packed light.</p>
+  </footer>
+
+</main>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var btn = document.getElementById('themeToggle');
+    var stored = localStorage.getItem('msk-theme');
+    if (stored) root.setAttribute('data-theme', stored);
+    btn.addEventListener('click', function () {
+      var current = root.getAttribute('data-theme') ||
+        (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      var next = current === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('msk-theme', next);
+    });
+  })();
+</script>
+</body>
+</html>
